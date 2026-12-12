@@ -1,0 +1,52 @@
+
+Agent Harness Example:
+
+    Organizing tools in "Downlods/" directory
+
+Tools which we need to supply to the LLM:
+
+    list_dir(), mk_dir(), ...
+
+LLM will then reason and output:
+
+    CALL list_dir("Downloads/")
+
+The scaffolding code (a.k.a harness) must perform that action and return the results to the model. This is known as feeding the tool-response to the LLM. The final LLM response is returned to the user.
+
+See screenshot in the current directory for various Agent Harness examples.
+
+You can use the below skill with off-the-shelf agents such as codex and claude to help build your own custom-agents:
+
+    npx @openworkerai/openworker-harness-builder --agent claude --project .
+
+    Use the following prompt with claude/codex:
+
+    Use the openworker-harness-builder skill to build a small local file-organizing agent using the OpenWorker Harness SDK. This should be a web app that allows the user to input a directory name (defaulting to Downloads/). When the user hits an "Organize" button, first flatten the files in that folder and its subdirectories by moving every file to the root of that directory; after that, delete all of the (now empty) subdirectories. Then examine the files and create appropriate subfolders to move the files into; during this step, have the Ul show the user what the agent is doing by listing each tool call. Make sure every file is moved into some subdirectory automatically. Create and give the agent harness tools to list a directory, read a file, create a subdirectory, remove an empty subdirectory, and move a file.
+
+Guardrails - Agent Safety
+
+    Making agents reliable in production workloads requires guardrails.
+
+    Example: Guardrail on read_file(...)
+
+        If the file name is ".env", or matches "*.key" pattern, then altogether reject the tool-call. By designing tools safely this way, we can protect the agent from LLM hallucinations (i.e. model capability failure) and even prompt-injection (i.e. deliberate attacks by malicious users)
+
+        More thorough implementation: along with the above implementation, if the file-contents match: "OPENAI_API_KEY=...", "ANTHROPIC_API_KEY=...", etc., then redact the key but allow reading rest of the file.
+
+    Guardrails don't need to be on the tools themselves. We can, and in fact should, add guardrails to the interface between user and the harness. For instance, we can screen user's input request for sensitive information such as SSN and other PII. Similarly, the final agent response can be screened for biases, racism, and other harmful content. For some use-cases there can be domain-specific guardrails: consider the scenario where your agent is intended to be used by teenagers and children younger than 10 years. You would want to rewrite your LLM response if its considered NOT to be child-safe. This is yet another guardrail.
+
+    The openworker-harness-builder skill installed above can be used to add guardrails to your custom agent too. You can use the below prompt:
+
+        Use the openworker-harness-builder skill to add guardrails to the file organizer's tool for reading a file's contents. If a file name is env or ends in key, reject any tool call to read the file contents. For all other files, use some appropriate regular expressions to check if they contain API keys; if so, flag the file as confidential and redact every API key before the LLM sees it. The confidential files described here should be moved to a Confidential subfolder (create it if needed); but have the agent ask me for approval before moving any file into Confidential/.
+
+    Trade-offs: Harnesses differ by their design choices whenever a guardrail is triggered. Do you stop LLM processing and escalate to user for next steps/auth/permission? Or do you let the LLM autonomously decide what to do when a tool-call is denied by the harness's guardrail?
+
+Agent Memory
+
+    If you want your LLM to remember your preferences across sessions then you need to explicitly manage the context you pass to the agent in every turn. Important details must be persisted so that they can be recalled whenever the model deems it as necessary.
+
+    Naturally, the agent doesn't know anything about your preferences, so the memory list it maintains will be empty. As you interact with it, the agent's memory list grows.
+
+    Use the below prompt:
+
+        Use the openworker-harness-builder skill to add memory to the app. If there is more than one reasonable way to organize the files, ask me 1-2 multiple-choice questions in the web app to get my preference. Save my answer in memory, and next time use my saved preferences or choose a sensible default for ambiguous files without asking again.
